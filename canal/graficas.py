@@ -5,6 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
+from scipy.interpolate import CubicSpline, RectBivariateSpline
 
 UMBRAL_CERO = 1e-12      # |vy| por debajo de esto se considera redondeo y se grafica como 0
 CMAP_VX = "viridis"      # colores de los mapas de vx (morado = 0, amarillo = V0); cambiar aquí
@@ -131,3 +132,44 @@ def todas(canal, resultado, v0, carpeta, prefijo):
             entrada(canal, resultado.v, v0, f"{base}_entrada.png"),
             log_vx(canal, resultado.v, f"{base}_log.png"),
             convergencia_newton(resultado, f"{base}_convergencia.png")]
+
+def splines_perfiles(c, v, ruta, columnas=None, paso=4):
+    vx, vy = c.malla.separar(v)
+    Nx = vx.shape[0] - 1
+    if columnas is None:
+        columnas = (Nx // 16, Nx // 8, Nx // 4)
+    y = np.arange(vx.shape[1])
+    yg = y[::paso]                      # nodos usados para interpolar
+    yf = np.linspace(y[0], y[-1], 400)
+
+    fig, axs = plt.subplots(1, len(columnas), figsize=(14, 4))
+    for ax, i in zip(axs, columnas):
+        cs = CubicSpline(yg, vx[i, yg], bc_type="natural")
+        ax.plot(y, vx[i, :], "o", color="lightgray", ms=4, label="todos los nodos")
+        ax.plot(yg, vx[i, yg], "ro", ms=5, label=f"nodos usados (1 de cada {paso})")
+        ax.plot(yf, cs(yf), "b-", label="spline cúbico")
+        ax.plot(yf, np.interp(yf, yg, vx[i, yg]), "g--", lw=1, label="lineal")
+        ax.set_title(f"columna i={i}")
+        ax.set_xlabel("y")
+        ax.set_ylabel("vx")
+    axs[0].legend(fontsize=7)
+    plt.tight_layout()
+    plt.savefig(ruta, dpi=150)
+    plt.close()
+
+def splines_mapa(c, v, ruta):
+    vx, vy = c.malla.separar(v)
+    x = np.arange(vx.shape[0])
+    y = np.arange(vx.shape[1])
+    s = RectBivariateSpline(x, y, vx, kx=3, ky=3)
+    xf = np.linspace(0, x[-1], 4 * x[-1] + 1)
+    yf = np.linspace(0, y[-1], 8 * y[-1] + 1)
+
+    fig, axs = plt.subplots(2, 1, figsize=(10, 5))
+    axs[0].imshow(vx.T, origin="lower", aspect="auto", extent=[0, x[-1], 0, y[-1]])
+    axs[0].set_title("vx en los nodos")
+    axs[1].imshow(s(xf, yf).T, origin="lower", aspect="auto", extent=[0, x[-1], 0, y[-1]])
+    axs[1].set_title("vx interpolado (spline bicúbico)")
+    plt.tight_layout()
+    plt.savefig(ruta, dpi=150)
+    plt.close()
