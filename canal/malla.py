@@ -1,6 +1,6 @@
 """Malla del canal: numeración de nodos e incógnitas.
 
-Nodos (i, j) con i = 0..Nx (x = i*h) y j = 0..Ny (y = j*h), h = 1.
+Nodos (i, j) con i = 0..Nx (x = i*h) y j = 0..Ny (y = j*h). Por defecto h = 1.
 Vector de incógnitas v = [vx de todos los nodos ; vy de todos los nodos]
 con k = i*(Ny+1) + j para vx y N + k para vy.
 """
@@ -8,11 +8,15 @@ import numpy as np
 
 
 class Malla:
-    def __init__(self, Nx, Ny):
-        self.Nx, self.Ny = Nx, Ny
-        self.nx, self.ny = Nx + 1, Ny + 1      # puntos por dirección
-        self.N = self.nx * self.ny             # número de nodos
-        self.n = 2 * self.N                    # número de incógnitas
+    def __init__(self, Nx, Ny, h=1.0):
+        if Nx < 2 or Ny < 2:
+            raise ValueError("la malla necesita al menos 2 intervalos en cada dirección")
+        if h <= 0:
+            raise ValueError("el paso h debe ser positivo")
+        self.Nx, self.Ny, self.h = int(Nx), int(Ny), float(h)
+        self.nx, self.ny = self.Nx + 1, self.Ny + 1     # puntos por dirección
+        self.N = self.nx * self.ny                      # número de nodos
+        self.n = 2 * self.N                             # número de incógnitas
 
     # ---- numeración ----
     def kx(self, i, j):
@@ -20,6 +24,15 @@ class Malla:
 
     def ky(self, i, j):
         return self.N + i * self.ny + j
+
+    # ---- coordenadas ----
+    @property
+    def x(self):
+        return np.arange(self.nx) * self.h
+
+    @property
+    def y(self):
+        return np.arange(self.ny) * self.h
 
     # ---- vector <-> matrices ----
     def separar(self, v):
@@ -50,4 +63,5 @@ class Malla:
         return I.ravel(), J.ravel()
 
     def __repr__(self):
-        return f"Malla({self.Nx}x{self.Ny}: {self.N} nodos, {self.n} incógnitas)"
+        paso = "" if self.h == 1 else f", h={self.h:g}"
+        return f"Malla({self.Nx}x{self.Ny}{paso}: {self.N} nodos, {self.n} incógnitas)"

@@ -45,7 +45,19 @@ def test_richardson_diverge(caso):
 def test_radios_espectrales(caso):
     c, v0, _ = caso
     d = cn.convergencia.diagnostico(c, v0)
-    assert d["filas_no_dominantes"] == 886 and not d["simetrica"]
+    assert d["filas_no_dominantes"] == 887 and not d["simetrica"]   # sin dominancia estricta
+    assert d["metodos"]["Jacobi"]["norma_inf"] > 1                    # la condición suficiente falla
     assert d["metodos"]["Jacobi"]["radio_espectral"] == pytest.approx(0.9616, abs=1e-3)
     assert d["metodos"]["Gauss–Seidel"]["radio_espectral"] == pytest.approx(0.9248, abs=1e-3)
     assert d["metodos"]["Richardson"]["radio_espectral"] > 1
+
+
+def test_presentacion_final_valor_inicial_constante():
+    """Cifras de la presentación final: vx = 0,5 y vy = 0,01 en el interior, 80x8, Jacobi."""
+    c = cn.Canal(80, 8)
+    r = cn.newton(c, cn.condicion_inicial(c, "constante"), "jacobi")
+    normas = [p.norma_inf for p in r.pasos]
+    assert r.iteraciones == 4 and r.iter_lineales_total == 1856
+    assert normas[0] == pytest.approx(0.8775, abs=1e-4)
+    assert normas[1] == pytest.approx(0.1685, abs=1e-4)
+    assert normas[-1] < 1e-10

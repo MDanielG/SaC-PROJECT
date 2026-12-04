@@ -49,6 +49,8 @@ def richardson(A, b, tol=1e-12, maxit=200_000):
 
 def jacobi(A, b, tol=1e-12, maxit=200_000):
     d = A.diagonal()
+    if np.any(d == 0):
+        raise ValueError("Jacobi necesita la diagonal sin ceros")
     return _iterar(A, b, lambda h, r: h + r / d, tol, maxit)
 
 
@@ -64,7 +66,7 @@ class TriangularInferior:
     def __init__(self, A):
         A = A.tocsr()
         self.N = N = A.shape[0] // 2
-        self.Cyx = A[N:, :N].tocsr()
+        self.Cyx = A[N:, :N].diagonal()
         self.bandas = []
         for B in (A[:N, :N], A[N:, N:]):
             L = sp.tril(B).tocoo()
@@ -76,7 +78,7 @@ class TriangularInferior:
     def resolver(self, r):
         N = self.N
         z1, _ = dtbtrs(self.bandas[0], r[:N, None], uplo="L")
-        z2, _ = dtbtrs(self.bandas[1], (r[N:] - self.Cyx @ z1[:, 0])[:, None], uplo="L")
+        z2, _ = dtbtrs(self.bandas[1],(r[N:] - self.Cyx * z1[:, 0])[:, None],uplo="L")
         return np.concatenate([z1[:, 0], z2[:, 0]])
 
 
@@ -117,7 +119,7 @@ def gradiente_conjugado_normal(A, b, tol=1e-12, maxit=200_000):
         hist.append(float(np.max(np.abs(r))))
         if hist[-1] < tol:
             return ResultadoLineal(h, m, hist, True)
-        if not np.isfinite(hist[-1]) or m == maxit:
+        if not np.isfinite(hist[-1]) or hist[-1] > LIMITE_DIVERGENCIA or m == maxit:
             return ResultadoLineal(h, m, hist, False)
         Ap = A @ p
         alfa = zz / (Ap @ Ap)

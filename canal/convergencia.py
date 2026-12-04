@@ -10,10 +10,13 @@ from .jacobiano import jacobiano
 
 
 def dominancia_diagonal(J):
-    """Número de filas donde |diagonal| < suma de |fuera de la diagonal|."""
+    """Número de filas que NO cumplen la dominancia diagonal estricta |J_ii| > sum_(j != i) |J_ij|.
+
+    J es diagonalmente dominante (estricta) solo si este número es 0.
+    """
     diag = np.abs(J.diagonal())
     fuera = np.asarray(abs(J).sum(axis=1)).ravel() - diag
-    return int(np.sum(diag < fuera))
+    return int(np.sum(diag <= fuera))
 
 
 def matrices_Q(Jd):
@@ -45,7 +48,9 @@ def diagnostico(canal, v, densa=True):
 
 
 def imprimir(diag):
-    print(f"  Filas no diagonalmente dominantes: {diag['filas_no_dominantes']} de {diag['incognitas']}")
+    nd = diag['filas_no_dominantes']
+    print(f"  Filas sin dominancia diagonal estricta: {nd} de {diag['incognitas']}"
+          + ("  -> J no es diagonalmente dominante" if nd else "  -> J es diagonalmente dominante"))
     print(f"  J simétrica: {'sí' if diag['simetrica'] else 'no'}")
     for nombre, d in diag["metodos"].items():
         estado = "converge" if d["radio_espectral"] < 1 else "diverge"

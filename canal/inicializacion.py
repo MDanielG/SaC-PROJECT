@@ -1,30 +1,34 @@
-"""Valores iniciales de las matrices vx y vy.
+"""Valores iniciales de las matrices vx y vy (se asignan directamente, sin resolver ningún sistema).
 
-Criterio de la profesora: vx cerca de V0 a la entrada, cerca de 0 a la salida y
-decreciendo en el medio; vy pequeña.
+Perfiles de vx:
+  "constante"    vx = V0/2 en el interior (promedio entre la pared y la entrada). Es el de la presentación final.
+  "exponencial"  vx = V0 exp(-pi i / Ny): cerca de V0 a la entrada y de 0 a la salida (criterio de la profesora).
+  "difusion"     solución de Laplace(vx) = 0 con las mismas fronteras (sí resuelve un sistema lineal).
+vy (flujo casi horizontal):
+  "constante"    vy = vy0 * V0 en el interior.
+  los demás      vy = vy0 * V0 sen(pi i / Nx) sen(pi j / Ny): una campana con máximo vy0 * V0 en el centro.
+En todos los casos se imponen después las condiciones de frontera.
 """
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import spsolve
 from . import fronteras
 
-PERFILES = ("exponencial", "difusion", "constante")
+PERFILES = ("constante", "exponencial", "difusion")
 
 
-def condicion_inicial(canal, perfil="exponencial", vy0=0.01):
+def condicion_inicial(canal, perfil="constante", vy0=0.01):
     """Vector v0 con las fronteras ya impuestas."""
     m = canal.malla
     I, Jj = np.meshgrid(np.arange(m.nx), np.arange(m.ny), indexing="ij")
-    if perfil == "exponencial":
-        # gradiente en x: decaimiento exp(-pi x / H), asignado directamente
-        vx = canal.V0 * np.exp(-np.pi * I / m.Ny)
-    elif perfil == "difusion":
-        vx = solucion_difusion(canal)
-    elif perfil == "constante":
+    if perfil == "constante":
         vx = np.full((m.nx, m.ny), 0.5 * canal.V0)
+        vy = np.full((m.nx, m.ny), vy0 * canal.V0)
+    elif perfil in ("exponencial", "difusion"):
+        vx = canal.V0 * np.exp(-np.pi * I / m.Ny) if perfil == "exponencial" else solucion_difusion(canal)
+        vy = vy0 * canal.V0 * np.sin(np.pi * I / m.Nx) * np.sin(np.pi * Jj / m.Ny)
     else:
         raise ValueError(f"perfil desconocido: {perfil}. Opciones: {PERFILES}")
-    vy = vy0 * canal.V0 * np.sin(np.pi * I / m.Nx) * np.sin(np.pi * Jj / m.Ny)
     vx, vy = fronteras.aplicar(canal, vx, vy)
     return m.unir(vx, vy)
 
